@@ -1,6 +1,6 @@
 [![make.fun · rubiks-cube-solver-01-run-20261129](https://make.fun/badge/rubiks-cube-solver-01-run-20261129.svg)](https://make.fun/bounty/rubiks-cube-solver-01-run-20261129?ref=41fw6r6c)
-[![rank](https://make.fun/badge/rubiks-cube-solver-01-run-20261129/hajilok/rubiks-cube-solver-01-run-20261129/rank.svg)](https://make.fun/bounty/rubiks-cube-solver-01-run-20261129/leaderboard?ref=41fw6r6c)
-[![reward](https://make.fun/badge/rubiks-cube-solver-01-run-20261129/hajilok/rubiks-cube-solver-01-run-20261129/reward.svg)](https://make.fun/bounty/rubiks-cube-solver-01-run-20261129?ref=41fw6r6c)
+[![rank](https://make.fun/badge/rubiks-cube-solver-01-run-20261129/hajilok/rubiks-cube-solver-01-run-20261129-r2/rank.svg)](https://make.fun/bounty/rubiks-cube-solver-01-run-20261129/leaderboard?ref=41fw6r6c)
+[![reward](https://make.fun/badge/rubiks-cube-solver-01-run-20261129/hajilok/rubiks-cube-solver-01-run-20261129-r2/reward.svg)](https://make.fun/bounty/rubiks-cube-solver-01-run-20261129?ref=41fw6r6c)
 
 # CubeSprint — A Two-Phase Solver That Hunts for Short Solutions
 
