@@ -485,6 +485,9 @@ function solve(cube, maxLength, nodes) {
   let stop = false;
 
   const sliceFlipT = T.sliceFlip, sliceTwistT = T.sliceTwist, twistFlipT = T.twistFlip;
+  const flipT = T.flip, twistT = T.twist, sliceMoveT = T.sliceMove, frtoBRT = T.frtoBR;
+  const urToDfT = T.urToDf, urfToDlfT = T.urfToDlf, urToUlT = T.urToUl, ubToDfT = T.ubToDf;
+  const sliceUrfT = T.sliceUrfToDlfParity, sliceUrT = T.sliceUrToDfParity, mergeT = T.merge;
   // Phase-1 distance lower bound: max of the three 2-coordinate projections.
   // The (twist, flip) lookup is skipped when the other two already prune.
   const dist1 = (flip, twist, slice, togo) => {
@@ -495,11 +498,11 @@ function solve(cube, maxLength, nodes) {
     const c = twistFlipT[twist * N_FLIP + flip];
     return c > d ? c : d;
   };
-  const dist2 = (urtodf, urftodlf, slice, parity) =>
-    Math.max(
-      T.sliceUrToDfParity[(N_SLICE2 * urtodf + slice) * 2 + parity],
-      T.sliceUrfToDlfParity[(N_SLICE2 * urftodlf + slice) * 2 + parity],
-    );
+  const dist2 = (urtodf, urftodlf, slice, parity) => {
+    const a = sliceUrT[(N_SLICE2 * urtodf + slice) * 2 + parity];
+    const b = sliceUrfT[(N_SLICE2 * urftodlf + slice) * 2 + parity];
+    return a > b ? a : b;
+  };
 
   function phase2(depth, togo, urtodf, urftodlf, slice, parity, last) {
     if (++spent > nodes) {
@@ -516,9 +519,9 @@ function solve(cube, maxLength, nodes) {
         phase2(
           depth + 1,
           togo - 1,
-          T.urToDf[urtodf * 18 + m],
-          T.urfToDlf[urftodlf * 18 + m],
-          T.frtoBR[slice * 18 + m],
+          urToDfT[urtodf * 18 + m],
+          urfToDlfT[urftodlf * 18 + m],
+          frtoBRT[slice * 18 + m],
           PARITY_MOVE[parity][m],
           (m / 3) | 0,
         )
@@ -537,13 +540,13 @@ function solve(cube, maxLength, nodes) {
     let ubtodf = ubtodf0;
     for (let i = 0; i < d1; i++) {
       const m = path[i];
-      urftodlf = T.urfToDlf[urftodlf * 18 + m];
-      frtobr = T.frtoBR[frtobr * 18 + m];
+      urftodlf = urfToDlfT[urftodlf * 18 + m];
+      frtobr = frtoBRT[frtobr * 18 + m];
       parity = PARITY_MOVE[parity][m];
-      urtoul = T.urToUl[urtoul * 18 + m];
-      ubtodf = T.ubToDf[ubtodf * 18 + m];
+      urtoul = urToUlT[urtoul * 18 + m];
+      ubtodf = ubToDfT[ubtodf * 18 + m];
     }
-    const urtodf = T.merge[urtoul * 336 + ubtodf];
+    const urtodf = mergeT[urtoul * 336 + ubtodf];
     const slice = frtobr % N_SLICE2;
     const last = d1 === 0 ? 6 : (path[d1 - 1] / 3) | 0;
     const d2min = dist2(urtodf, urftodlf, slice, parity);
@@ -557,40 +560,58 @@ function solve(cube, maxLength, nodes) {
     }
   }
 
-  function phase1(depth, togo, flip, twist, slice, last) {
-    if (++spent > nodes) {
-      stop = true;
-      return;
-    }
+  // Parent-side phase-1 pruning: the parent computes each child's bound
+  // (component by component, cheapest first) and only recurses into children
+  // that survive. A pruned child costs no function call, and the bound is
+  // computed once and passed down, so no node pays for dist1 twice. The node
+  // counter still ticks once per node considered, in the same DFS pre-order,
+  // so the search, its budget and its determinism are unchanged.
+  function phase1(depth, togo, flip, twist, slice, last, bound) {
     if (togo === 0) {
-      if (dist1(flip, twist, slice, 0) === 0 && (depth === 0 || !IN_MOVES2[path[depth - 1]])) startPhase2(depth);
+      if (bound === 0 && (depth === 0 || !IN_MOVES2[path[depth - 1]])) startPhase2(depth);
       return;
     }
-    if (dist1(flip, twist, slice, togo) > togo) return;
     const next = NEXT1[last];
+    const rem = togo - 1;
     for (let k = 0; k < next.length; k++) {
       const m = next[k];
+      if (++spent > nodes) {
+        stop = true;
+        return;
+      }
+      const flip2 = flipT[flip * 18 + m];
+      const twist2 = twistT[twist * 18 + m];
+      const slice2 = sliceMoveT[slice * 18 + m];
+      const a = sliceFlipT[N_SLICE * flip2 + slice2];
+      if (a > rem) continue;
+      const b = sliceTwistT[N_SLICE * twist2 + slice2];
+      if (b > rem) continue;
+      let d = a > b ? a : b;
+      const c = twistFlipT[twist2 * N_FLIP + flip2];
+      if (c > d) d = c;
+      if (d > rem) continue;
       path[depth] = m;
-      phase1(
-        depth + 1,
-        togo - 1,
-        T.flip[flip * 18 + m],
-        T.twist[twist * 18 + m],
-        T.sliceMove[slice * 18 + m],
-        (m / 3) | 0,
-      );
+      phase1(depth + 1, rem, flip2, twist2, slice2, (m / 3) | 0, d);
       if (stop) return;
     }
   }
 
-  for (let d1 = 0; d1 < bestLen && !stop; d1++) phase1(0, d1, flip0, twist0, slice0, 6);
+  for (let d1 = 0; d1 < bestLen && !stop; d1++) {
+    const b0 = dist1(flip0, twist0, slice0, d1);
+    if (b0 > d1) continue;
+    if (++spent > nodes) {
+      stop = true;
+      break;
+    }
+    phase1(0, d1, flip0, twist0, slice0, 6, b0);
+  }
   return { moves: best, nodes: spent };
 }
 
 // ---------------------------------------------------------------- driver
 // Fixed work per cube: the whole run's wall time is bounded by node counts, so
 // two executions on the same set answer byte-identically.
-const NODES_PER_CUBE = 60000000;
+const NODES_PER_CUBE = 130000000;
 
 const INPUT_DIR = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
