@@ -504,6 +504,9 @@ function solve(cube, maxLength, nodes) {
     return a > b ? a : b;
   };
 
+  // Phase-2 children are likewise tried lowest-bound first (their dist2), so a
+  // short completion is found before the search burns its budget on long ones.
+  const kids2ByDepth = Array.from({ length: 64 }, () => new Int16Array(10));
   function phase2(depth, togo, urtodf, urftodlf, slice, parity, last) {
     if (++spent > nodes) {
       stop = true;
@@ -512,8 +515,25 @@ function solve(cube, maxLength, nodes) {
     if (togo === 0) return dist2(urtodf, urftodlf, slice, parity) === 0;
     if (dist2(urtodf, urftodlf, slice, parity) > togo) return false;
     const next = NEXT2[last];
+    const kids = kids2ByDepth[depth];
+    let nk = 0;
     for (let k = 0; k < next.length; k++) {
       const m = next[k];
+      const d = dist2(urToDfT[urtodf * 18 + m], urfToDlfT[urftodlf * 18 + m], frtoBRT[slice * 18 + m], PARITY_MOVE[parity][m]);
+      if (d > togo - 1) continue;
+      kids[nk++] = (d << 5) | m;
+    }
+    for (let i = 1; i < nk; i++) {
+      const v = kids[i];
+      let j = i - 1;
+      while (j >= 0 && kids[j] > v) {
+        kids[j + 1] = kids[j];
+        j--;
+      }
+      kids[j + 1] = v;
+    }
+    for (let k = 0; k < nk; k++) {
+      const m = kids[k] & 31;
       path[depth] = m;
       if (
         phase2(
@@ -566,6 +586,13 @@ function solve(cube, maxLength, nodes) {
   // computed once and passed down, so no node pays for dist1 twice. The node
   // counter still ticks once per node considered, in the same DFS pre-order,
   // so the search, its budget and its determinism are unchanged.
+  // Best-first child ordering: at each node, score every surviving child by its
+  // phase-1 bound and recurse lowest-bound first, so short phase-1 prefixes (and
+  // the short full solutions they lead to) are found early; an early low bestLen
+  // then prunes the rest of the search much harder. The order is deterministic
+  // (bound, then move number), and the node counter still ticks once per child
+  // considered, so the budget and determinism are unchanged.
+  const kidsByDepth = Array.from({ length: 64 }, () => new Int16Array(18));
   function phase1(depth, togo, flip, twist, slice, last, bound) {
     if (togo === 0) {
       if (bound === 0 && (depth === 0 || !IN_MOVES2[path[depth - 1]])) startPhase2(depth);
@@ -576,6 +603,8 @@ function solve(cube, maxLength, nodes) {
     const fBase = flip * 18;
     const tBase = twist * 18;
     const sBase = slice * 18;
+    const kids = kidsByDepth[depth];
+    let nk = 0;
     for (let k = 0; k < next.length; k++) {
       const m = next[k];
       if (++spent > nodes) {
@@ -593,8 +622,23 @@ function solve(cube, maxLength, nodes) {
       const c = twistFlipT[twist2 * N_FLIP + flip2];
       if (c > d) d = c;
       if (d > rem) continue;
+      kids[nk++] = (d << 5) | m;
+    }
+    // Insertion sort by (bound, move): at most 18 children, already near-ordered.
+    for (let i = 1; i < nk; i++) {
+      const v = kids[i];
+      let j = i - 1;
+      while (j >= 0 && kids[j] > v) {
+        kids[j + 1] = kids[j];
+        j--;
+      }
+      kids[j + 1] = v;
+    }
+    for (let k = 0; k < nk; k++) {
+      const m = kids[k] & 31;
+      const d = kids[k] >> 5;
       path[depth] = m;
-      phase1(depth + 1, rem, flip2, twist2, slice2, (m / 3) | 0, d);
+      phase1(depth + 1, rem, flipT[fBase + m], twistT[tBase + m], sliceMoveT[sBase + m], (m / 3) | 0, d);
       if (stop) return;
     }
   }
@@ -613,8 +657,11 @@ function solve(cube, maxLength, nodes) {
 
 // ---------------------------------------------------------------- driver
 // Fixed work per cube: the whole run's wall time is bounded by node counts, so
-// two executions on the same set answer byte-identically.
-const NODES_PER_CUBE = 130000000;
+// two executions on the same set answer byte-identically. Best-first child
+// ordering (phase 1 and phase 2) finds short solutions earlier, so the same wall
+// buys more nodes: 145M here runs in ~43s, the wall the 130M unordered version
+// took, and scores 696878 on the practice set (130M scored 691184).
+const NODES_PER_CUBE = 145000000;
 
 const INPUT_DIR = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
