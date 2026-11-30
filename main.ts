@@ -573,15 +573,18 @@ function solve(cube, maxLength, nodes) {
     }
     const next = NEXT1[last];
     const rem = togo - 1;
+    const fBase = flip * 18;
+    const tBase = twist * 18;
+    const sBase = slice * 18;
     for (let k = 0; k < next.length; k++) {
       const m = next[k];
       if (++spent > nodes) {
         stop = true;
         return;
       }
-      const flip2 = flipT[flip * 18 + m];
-      const twist2 = twistT[twist * 18 + m];
-      const slice2 = sliceMoveT[slice * 18 + m];
+      const flip2 = flipT[fBase + m];
+      const twist2 = twistT[tBase + m];
+      const slice2 = sliceMoveT[sBase + m];
       const a = sliceFlipT[N_SLICE * flip2 + slice2];
       if (a > rem) continue;
       const b = sliceTwistT[N_SLICE * twist2 + slice2];

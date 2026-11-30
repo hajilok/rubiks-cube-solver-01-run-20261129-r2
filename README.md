@@ -23,7 +23,7 @@ on the cube, and writes it to `/output/<id>/solution.txt`.
   merge table.
 - **Keep-shortest search** — unlike a first-solution solver, it keeps every
   solution it finds and keeps looking for shorter ones until its fixed node
-  budget (50M nodes per cube) is spent, then falls back to a ≤22-move search
+  budget (130M nodes per cube) is spent, then falls back to a ≤22-move search
   so no instance is ever left unanswered.
 - **Deterministic** — the run is budgeted by node counts, never by the clock:
   two executions on the same set produce byte-identical outputs. No clock,
@@ -36,11 +36,11 @@ nothing is read from outside the repository.
 
 | | Score | Moves (i001–i010) |
 | --- | --- | --- |
-| CubeSprint (this entry) | **670,078** | 16, 20, 19, 20, 19, 20, 20, 19, 20, 20 |
+| CubeSprint (this entry) | **691,184** | 16, 19, 19, 20, 18, 19, 20, 19, 19, 20 |
 | House baseline (two-phase 1.0.0) | 564,967 | 21, 22, 22, 22, 22, 22, 22, 22, 22, 21 |
 
 Verified with the kit scorer on the practice set: all 10 instances answered,
-two runs byte-identical (SHA-256), ~24 s per run on one CPU — well inside the
+two runs byte-identical (SHA-256), ~44 s per run on one CPU — inside the
 60 s wall budget.
 
 ## Run it
