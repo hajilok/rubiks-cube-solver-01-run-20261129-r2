@@ -29,9 +29,9 @@ on the cube, and writes it to `/output/<id>/solution.txt`.
   the same cube is also solved with F/B and R/L as the phase-1 axis (whole-
   cube rotations, solutions mapped back and replayed on the original cube).
   The extra axes find shorter solutions on some cubes (i003 19→16, i005
-  19→17); budgets are split 100M / 17.5M / 17.5M nodes per cube, because the
+  19→17); budgets are split 85M / 10M / 10M nodes per cube, because the
   identity axis needs the deep budget to reach i004's 15-move solution
-  (d1=14, d2=1) while the other axes' discoveries already show at 15M.
+  (d1=14, d2=1) while the other axes' discoveries already show at 10M.
 - **Deterministic** — the run is budgeted by node counts, never by the clock:
   two executions on the same set produce byte-identical outputs. No clock,
   no randomness, no network, no environment reads in the solver path.
@@ -43,19 +43,21 @@ nothing is read from outside the repository.
 
 | | Score | Moves (i001–i010) |
 | --- | --- | --- |
-| CubeSprint (this entry) | **752,005** | 16, 19, 16, 15, 17, 19, 20, 19, 19, 19 |
+| CubeSprint (this entry) | **747,770** | 16, 19, 16, 15, 17, 20, 20, 19, 19, 19 |
 | House baseline (two-phase 1.0.0) | 564,967 | 21, 22, 22, 22, 22, 22, 22, 22, 22, 21 |
 
 Verified with the kit scorer on the practice set: all 10 instances answered,
 two runs byte-identical. Worst-first phase-1 ordering (round 5) moved the
 score from 696,878 to 715,194: i004 drops from 20 moves to 15 (d1=14, d2=1).
 The 135M-node worst-first variant scored 721,673 in ~41 s wall. The
-three-axis search (round 6) adds the F/B and R/L phase-1 axes at 17.5M nodes
-each beside the 100M-node identity axis: i003 19→16 and i005 19→17 (i005's
-18-move solution at 135M single-axis is replaced by a 17), i010 20→19, for
-752,005 in ~39 s wall — still below the paid-places cutoff (843,270), the gap
-is structural (near-optimal solving needed), but the entry beats the house
-baseline by 187,038.
+three-axis search (round 6) adds the F/B and R/L phase-1 axes at 10M nodes
+each beside the 85M-node identity axis: i003 19→16 and i005 19→17, i010
+20→19, for 747,770 in ~31 s wall. The 135M split (100M/17.5M/17.5M) scored
+752,005 in ~39 s wall, but the server's dev-phase grade run of it ended
+timeout (run_completes), so the shipped split buys the wall margin back for
+4,235 points (i006 19→20; its 19 needs an identity budget above 85M). Still
+below the paid-places cutoff (843,270); the gap is structural (near-optimal
+solving needed), but the entry beats the house baseline by 182,803.
 
 ## Run it
 

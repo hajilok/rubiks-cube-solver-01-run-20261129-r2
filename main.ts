@@ -714,14 +714,19 @@ function rotateString(s, ax) {
 // at equal 45M-node total budget, single-axis scores 680471 on the practice
 // set while 3-axis (15M each) scores 715984 (i003 19->16, i005 19->17).
 // Budgets are split unevenly because the identity axis needs a deep budget to
-// reach i004's 15-move solution (d1=14, d2=1): it appears at 100M nodes but
-// not at 75M, while the F/R discoveries already show at 15M each. Split
-// 100M / 17.5M / 17.5M (135M total) scores 752005 in ~39s wall: moves
-// [16,19,16,15,17,19,20,19,19,19] vs the shipped single-axis 135M
-// [16,19,19,15,18,19,20,19,19,20] (721673). Every axis solution is replayed
-// on the original cube before it is kept, so a wrong move mapping can only
-// cost a cube, never ship a wrong answer. Node-counted, so deterministic.
-const AXIS_BUDGETS = [100000000, 17500000, 17500000];
+// reach i004's 15-move solution (d1=14, d2=1): it appears at 85M nodes, while
+// the F/R discoveries already show at 10M each. Split 85M / 10M / 10M (105M
+// total) scores 747770 in ~31s wall: moves [16,19,16,15,17,20,20,19,19,19].
+// The 135M split (100M/17.5M/17.5M) scored 752005 in ~39s wall, but the
+// server's dev-phase grade run of it ended timeout (run_completes): the
+// server runs slower than this VM, and a 39s local wall sits right on its
+// 60s edge (the previous 41s-local entry passed, this 39s-local one did not,
+// so it is variance at the edge, not a fixed factor). 105M total buys the
+// wall margin back for 4,235 points (i006 19->20; its 19 needs an identity
+// budget in (85M, 100M]). Every axis solution is replayed on the original
+// cube before it is kept, so a wrong move mapping can only cost a cube,
+// never ship a wrong answer. Node-counted, so deterministic.
+const AXIS_BUDGETS = [85000000, 10000000, 10000000];
 
 const INPUT_DIR = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
