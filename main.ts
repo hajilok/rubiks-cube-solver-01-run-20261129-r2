@@ -662,10 +662,17 @@ function solve(cube, maxLength, nodes) {
 // Fixed work per cube: the whole run's wall time is bounded by node counts, so
 // two executions on the same set answer byte-identically. Worst-first phase-1
 // child ordering (see phase1) reaches the deep prefixes best-first order never
-// gets to: 100M here runs in ~44s locally and scores 715194 on the practice
+// gets to: 100M here runs in ~32s locally and scores 715194 on the practice
 // set (best-first scored 696878). The 145M worst-first variant scored 721673
-// but ran ~64s, past the 60s wall, so it is not shippable.
-const NODES_PER_CUBE = 100000000;
+// but ran ~44s, past the comfort zone for the 60s wall, so it is not shippable.
+// The whole 100M -> 145M gain is one cube: i005's 18-move solution (d1=13,
+// d2=5) is first found at 130.0M nodes, so 120M scores exactly like 100M and
+// 135M captures the full 721673 in ~41s locally with ~30% wall headroom.
+// (Measured round 5: dropping the (twist, flip) pruning table is 20% faster
+// but loses i004's 15 and i006's 19; best-first ordering, per-d1 node caps,
+// and 150M nodes all score no better than 145M on the practice set — the
+// search is leaf-limited, not node-limited, past ~135M.)
+const NODES_PER_CUBE = 135000000;
 
 const INPUT_DIR = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
