@@ -23,7 +23,7 @@ on the cube, and writes it to `/output/<id>/solution.txt`.
   merge table.
 - **Keep-shortest search** — unlike a first-solution solver, it keeps every
   solution it finds and keeps looking for shorter ones until its fixed node
-  budget (130M nodes per cube) is spent, then falls back to a ≤22-move search
+  budget (100M nodes per cube) is spent, then falls back to a ≤22-move search
   so no instance is ever left unanswered.
 - **Deterministic** — the run is budgeted by node counts, never by the clock:
   two executions on the same set produce byte-identical outputs. No clock,
@@ -36,14 +36,18 @@ nothing is read from outside the repository.
 
 | | Score | Moves (i001–i010) |
 | --- | --- | --- |
-| CubeSprint (this entry) | **721,673** | 16, 19, 19, 15, 18, 19, 20, 19, 19, 20 |
+| CubeSprint (this entry) | **715,194** | 16, 19, 19, 15, 19, 19, 20, 19, 19, 20 |
 | House baseline (two-phase 1.0.0) | 564,967 | 21, 22, 22, 22, 22, 22, 22, 22, 22, 21 |
 
 Verified with the kit scorer on the practice set: all 10 instances answered,
-two runs byte-identical (diff -r clean). Worst-first phase-1 ordering (round 4)
-is what moved the score from 696,878: i004 drops from 20 moves to 15
-(d1=14, d2=1) at the cost of one move on i008. The run is node-budgeted
-(145M nodes/cube), never clock-budgeted, so both executions answer identically.
+two runs byte-identical (result_sha256
+125b9757a7f3b5df52e3bc51cfd6ffd5f2b42377340276aa835421ed07ef4335).
+Worst-first phase-1 ordering (round 5) is what moved the score from 696,878:
+i004 drops from 20 moves to 15 (d1=14, d2=1) at the cost of one move on i008.
+The 145M-node variant of the same ordering scored 721,673 but ran ~64 s,
+past the 60 s wall budget, so it times out and scores nothing — the shipped
+budget is 100M nodes/cube (~44 s wall). The run is node-budgeted, never
+clock-budgeted, so both executions answer identically.
 
 ## Run it
 

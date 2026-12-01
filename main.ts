@@ -587,7 +587,11 @@ function solve(cube, maxLength, nodes) {
   // subgroup, so best-first order spends its whole budget on the broad
   // low-bound frontier and never reaches those deep prefixes. Worst-first
   // dives straight into them: measured on the practice set, 696878 -> 721673
-  // (i004 20 -> 15 moves, d1=14 d2=1; only i008 costs a move, 18 -> 19).
+  // at 145M nodes/cube (i004 20 -> 15 moves, d1=14 d2=1; only i008 costs a
+  // move, 18 -> 19) — but 145M runs ~64s locally, past the 60s wall budget,
+  // so grade-local times out and the entry would score nothing. At 100M
+  // nodes/cube the run is ~44s and scores 715194 (i004 keeps its 15 moves;
+  // i005 stays at 19 instead of the 18 that 145M found).
   // The order is deterministic (bound, then move number), and the node counter
   // still ticks once per child considered, so the budget and determinism are
   // unchanged.
@@ -658,9 +662,10 @@ function solve(cube, maxLength, nodes) {
 // Fixed work per cube: the whole run's wall time is bounded by node counts, so
 // two executions on the same set answer byte-identically. Worst-first phase-1
 // child ordering (see phase1) reaches the deep prefixes best-first order never
-// gets to: 145M here runs in ~64s locally and scores 721673 on the practice
-// set (best-first scored 696878).
-const NODES_PER_CUBE = 145000000;
+// gets to: 100M here runs in ~44s locally and scores 715194 on the practice
+// set (best-first scored 696878). The 145M worst-first variant scored 721673
+// but ran ~64s, past the 60s wall, so it is not shippable.
+const NODES_PER_CUBE = 100000000;
 
 const INPUT_DIR = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
