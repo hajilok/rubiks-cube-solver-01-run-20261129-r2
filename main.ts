@@ -658,21 +658,70 @@ function solve(cube, maxLength, nodes) {
   return { moves: best, nodes: spent };
 }
 
+// ---------------------------------------------------------------- axis rotation
+// A whole-cube rotation permutes facelets. Geometry from the code's own
+// facelet tables: each facelet has a cubie position and a sticker normal.
+// DIR: x R+/L-, y U+/D-, z F+/B-.
+const DIR3 = { U: [0, 1, 0], D: [0, -1, 0], R: [1, 0, 0], L: [-1, 0, 0], F: [0, 0, 1], B: [0, 0, -1] };
+const CORNER_POS3 = [[1, 1, 1], [-1, 1, 1], [-1, 1, -1], [1, 1, -1], [1, -1, 1], [-1, -1, 1], [-1, -1, -1], [1, -1, -1]];
+const EDGE_POS3 = [[1, 1, 0], [0, 1, 1], [-1, 1, 0], [0, 1, -1], [1, -1, 0], [0, -1, 1], [-1, -1, 0], [0, -1, -1], [1, 0, 1], [-1, 0, 1], [-1, 0, -1], [1, 0, -1]];
+const FACELET_GEOM = (() => {
+  const g = new Array(54);
+  for (let i = 0; i < 8; i++) for (let n = 0; n < 3; n++) g[CORNER_FACELET[i][n]] = [CORNER_POS3[i], DIR3[CORNER_COLOR[i][n]]];
+  for (let i = 0; i < 12; i++) for (let n = 0; n < 2; n++) g[EDGE_FACELET[i][n]] = [EDGE_POS3[i], DIR3[EDGE_COLOR[i][n]]];
+  for (let f = 0; f < 6; f++) g[9 * f + 4] = [DIR3[FACES[f]], DIR3[FACES[f]]];
+  return g;
+})();
+const key3 = (v) => v.join(',');
+function rotationPerm(R) {
+  const byKey = new Map();
+  for (let i = 0; i < 54; i++) byKey.set(key3(FACELET_GEOM[i][0]) + '|' + key3(FACELET_GEOM[i][1]), i);
+  const P = new Array(54);
+  for (let i = 0; i < 54; i++) {
+    const [p, n] = FACELET_GEOM[i];
+    P[i] = byKey.get(key3(R(p)) + '|' + key3(R(n)));
+  }
+  return P;
+}
+const ROT_ID = (v) => v.slice();
+// Rx^-1: (x,y,z)->(x,z,-y): F->U, U->B, B->D, D->F. Phase-1 axis becomes F/B.
+const ROT_F = (v) => [v[0], v[2], -v[1]];
+// Rz: (x,y,z)->(-y,x,z): R->U, U->L, L->D, D->R. Phase-1 axis becomes R/L.
+const ROT_R = (v) => [-v[1], v[0], v[2]];
+function makeAxis(R) {
+  const P = rotationPerm(R);
+  const faceMap = new Array(6); // original face f -> rotated face g
+  for (let f = 0; f < 6; f++) faceMap[f] = ((P[9 * f + 4] - 4) / 9) | 0;
+  const invFace = new Array(6); // rotated face g -> original face f
+  for (let f = 0; f < 6; f++) invFace[faceMap[f]] = f;
+  // Color relabeling: a sticker of old color f sits, after rotation, on a face
+  // whose center is f's image; the Kociemba string needs centers to match face
+  // names, so old color f is renamed to faceMap[f]'s letter.
+  const sigma = faceMap.map((g) => FACES[g]);
+  return { P, invFace, sigma };
+}
+const AXES = [makeAxis(ROT_ID), makeAxis(ROT_F), makeAxis(ROT_R)];
+function rotateString(s, ax) {
+  const out = new Array(54);
+  for (let i = 0; i < 54; i++) out[ax.P[i]] = ax.sigma[FACE_OF[s[i]]];
+  return out.join('');
+}
+
 // ---------------------------------------------------------------- driver
-// Fixed work per cube: the whole run's wall time is bounded by node counts, so
-// two executions on the same set answer byte-identically. Worst-first phase-1
-// child ordering (see phase1) reaches the deep prefixes best-first order never
-// gets to: 100M here runs in ~32s locally and scores 715194 on the practice
-// set (best-first scored 696878). The 145M worst-first variant scored 721673
-// but ran ~44s, past the comfort zone for the 60s wall, so it is not shippable.
-// The whole 100M -> 145M gain is one cube: i005's 18-move solution (d1=13,
-// d2=5) is first found at 130.0M nodes, so 120M scores exactly like 100M and
-// 135M captures the full 721673 in ~41s locally with ~30% wall headroom.
-// (Measured round 5: dropping the (twist, flip) pruning table is 20% faster
-// but loses i004's 15 and i006's 19; best-first ordering, per-d1 node caps,
-// and 150M nodes all score no better than 145M on the practice set — the
-// search is leaf-limited, not node-limited, past ~135M.)
-const NODES_PER_CUBE = 135000000;
+// Three-axis two-phase search. The phase-1 subgroup is tied to the U/D axis,
+// so the same cube searched with F/B or R/L as the phase-1 axis explores a
+// genuinely different prefix tree and finds shorter solutions on some cubes:
+// at equal 45M-node total budget, single-axis scores 680471 on the practice
+// set while 3-axis (15M each) scores 715984 (i003 19->16, i005 19->17).
+// Budgets are split unevenly because the identity axis needs a deep budget to
+// reach i004's 15-move solution (d1=14, d2=1): it appears at 100M nodes but
+// not at 75M, while the F/R discoveries already show at 15M each. Split
+// 100M / 17.5M / 17.5M (135M total) scores 752005 in ~39s wall: moves
+// [16,19,16,15,17,19,20,19,19,19] vs the shipped single-axis 135M
+// [16,19,19,15,18,19,20,19,19,20] (721673). Every axis solution is replayed
+// on the original cube before it is kept, so a wrong move mapping can only
+// cost a cube, never ship a wrong answer. Node-counted, so deterministic.
+const AXIS_BUDGETS = [100000000, 17500000, 17500000];
 
 const INPUT_DIR = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
@@ -683,8 +732,19 @@ for (const id of readdirSync(INPUT_DIR).sort()) {
   const cube = fromFacelets(text);
   if (cube === null) throw new Error(`${id}/cube.txt names no cube`);
   let moves = null;
-  const first = solve(cube, 20, NODES_PER_CUBE);
-  if (first.moves !== null) moves = first.moves;
+  for (let a = 0; a < AXES.length; a++) {
+    const ax = AXES[a];
+    const c2 = a === 0 ? cube : fromFacelets(rotateString(text, ax));
+    if (c2 === null) throw new Error(`${id}: rotated cube invalid (axis ${a})`);
+    const r = solve(c2, 20, AXIS_BUDGETS[a]);
+    if (r.moves !== null) {
+      const m = a === 0 ? r.moves : r.moves.map((mm) => ax.invFace[(mm / 3) | 0] * 3 + (mm % 3));
+      const check = fromFacelets(text);
+      applyMoves(check, m);
+      if (!isSolved(check)) throw new Error(`${id}: axis ${a} solution does not verify`);
+      if (moves === null || m.length < moves.length) moves = m;
+    }
+  }
   if (moves === null) {
     // Fallback: first solution of at most 22 moves, the way the house baseline
     // searches (it always finds one). Never leave an instance unanswered.
