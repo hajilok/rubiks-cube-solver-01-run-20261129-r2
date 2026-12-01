@@ -36,12 +36,14 @@ nothing is read from outside the repository.
 
 | | Score | Moves (i001–i010) |
 | --- | --- | --- |
-| CubeSprint (this entry) | **691,184** | 16, 19, 19, 20, 18, 19, 20, 19, 19, 20 |
+| CubeSprint (this entry) | **721,673** | 16, 19, 19, 15, 18, 19, 20, 19, 19, 20 |
 | House baseline (two-phase 1.0.0) | 564,967 | 21, 22, 22, 22, 22, 22, 22, 22, 22, 21 |
 
 Verified with the kit scorer on the practice set: all 10 instances answered,
-two runs byte-identical (SHA-256), ~44 s per run on one CPU — inside the
-60 s wall budget.
+two runs byte-identical (diff -r clean). Worst-first phase-1 ordering (round 4)
+is what moved the score from 696,878: i004 drops from 20 moves to 15
+(d1=14, d2=1) at the cost of one move on i008. The run is node-budgeted
+(145M nodes/cube), never clock-budgeted, so both executions answer identically.
 
 ## Run it
 

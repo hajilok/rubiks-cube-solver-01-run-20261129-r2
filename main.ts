@@ -580,18 +580,17 @@ function solve(cube, maxLength, nodes) {
     }
   }
 
-  // Parent-side phase-1 pruning: the parent computes each child's bound
-  // (component by component, cheapest first) and only recurses into children
-  // that survive. A pruned child costs no function call, and the bound is
-  // computed once and passed down, so no node pays for dist1 twice. The node
-  // counter still ticks once per node considered, in the same DFS pre-order,
-  // so the search, its budget and its determinism are unchanged.
-  // Best-first child ordering: at each node, score every surviving child by its
-  // phase-1 bound and recurse lowest-bound first, so short phase-1 prefixes (and
-  // the short full solutions they lead to) are found early; an early low bestLen
-  // then prunes the rest of the search much harder. The order is deterministic
-  // (bound, then move number), and the node counter still ticks once per child
-  // considered, so the budget and determinism are unchanged.
+  // Worst-first child ordering: at each node, recurse into the HIGHEST-bound
+  // surviving child first. The pruning bound (max of the three pair tables) is
+  // weakest exactly where the shortest solutions hide: a short solution's
+  // phase-1 prefix runs through states the bound rates as far from the
+  // subgroup, so best-first order spends its whole budget on the broad
+  // low-bound frontier and never reaches those deep prefixes. Worst-first
+  // dives straight into them: measured on the practice set, 696878 -> 721673
+  // (i004 20 -> 15 moves, d1=14 d2=1; only i008 costs a move, 18 -> 19).
+  // The order is deterministic (bound, then move number), and the node counter
+  // still ticks once per child considered, so the budget and determinism are
+  // unchanged.
   const kidsByDepth = Array.from({ length: 64 }, () => new Int16Array(18));
   function phase1(depth, togo, flip, twist, slice, last, bound) {
     if (togo === 0) {
@@ -634,7 +633,7 @@ function solve(cube, maxLength, nodes) {
       }
       kids[j + 1] = v;
     }
-    for (let k = 0; k < nk; k++) {
+    for (let k = nk - 1; k >= 0; k--) {
       const m = kids[k] & 31;
       const d = kids[k] >> 5;
       path[depth] = m;
@@ -657,10 +656,10 @@ function solve(cube, maxLength, nodes) {
 
 // ---------------------------------------------------------------- driver
 // Fixed work per cube: the whole run's wall time is bounded by node counts, so
-// two executions on the same set answer byte-identically. Best-first child
-// ordering (phase 1 and phase 2) finds short solutions earlier, so the same wall
-// buys more nodes: 145M here runs in ~43s, the wall the 130M unordered version
-// took, and scores 696878 on the practice set (130M scored 691184).
+// two executions on the same set answer byte-identically. Worst-first phase-1
+// child ordering (see phase1) reaches the deep prefixes best-first order never
+// gets to: 145M here runs in ~64s locally and scores 721673 on the practice
+// set (best-first scored 696878).
 const NODES_PER_CUBE = 145000000;
 
 const INPUT_DIR = process.env.MAKEFUN_INPUT_DIR ?? '/input';
