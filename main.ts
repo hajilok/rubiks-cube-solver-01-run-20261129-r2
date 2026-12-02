@@ -707,26 +707,57 @@ function rotateString(s, ax) {
   return out.join('');
 }
 
+// The inverse cube: undoing a cube's scramble. If moves m solve the inverse
+// cube, the reversed moves with each turn inverted solve the original — the
+// two-phase search on the inverse explores a genuinely different prefix tree
+// from the search on the cube itself, so it finds shorter solutions on some
+// cubes (measured on the practice set: i002 19->17, i006 20->19, i007 20->19,
+// i010 19->17 at a 5M-node budget).
+function inverseCube(c) {
+  const inv = newCube();
+  for (let i = 0; i < 8; i++) {
+    inv.cp[c.cp[i]] = i;
+    inv.co[c.cp[i]] = (3 - c.co[i]) % 3;
+  }
+  for (let i = 0; i < 12; i++) {
+    inv.ep[c.ep[i]] = i;
+    inv.eo[c.ep[i]] = c.eo[i];
+  }
+  return inv;
+}
+const INV_POW = [2, 1, 0]; // quarter -> counter-quarter, half -> half, counter -> quarter
+function inverseMoves(moves) {
+  return moves.map((m) => ((m / 3) | 0) * 3 + INV_POW[m % 3]).reverse();
+}
+
 // ---------------------------------------------------------------- driver
-// Three-axis two-phase search. The phase-1 subgroup is tied to the U/D axis,
-// so the same cube searched with F/B or R/L as the phase-1 axis explores a
-// genuinely different prefix tree and finds shorter solutions on some cubes:
-// at equal 45M-node total budget, single-axis scores 680471 on the practice
-// set while 3-axis (15M each) scores 715984 (i003 19->16, i005 19->17).
-// Budgets are split unevenly because the identity axis needs a deep budget to
-// reach i004's 15-move solution (d1=14, d2=1): it appears at 85M nodes, while
-// the F/R discoveries already show at 10M each. Split 85M / 10M / 10M (105M
-// total) scores 747770 in ~31s wall: moves [16,19,16,15,17,20,20,19,19,19].
-// The 135M split (100M/17.5M/17.5M) scored 752005 in ~39s wall, but the
-// server's dev-phase grade run of it ended timeout (run_completes): the
-// server runs slower than this VM, and a 39s local wall sits right on its
-// 60s edge (the previous 41s-local entry passed, this 39s-local one did not,
-// so it is variance at the edge, not a fixed factor). 105M total buys the
-// wall margin back for 4,235 points (i006 19->20; its 19 needs an identity
-// budget in (85M, 100M]). Every axis solution is replayed on the original
-// cube before it is kept, so a wrong move mapping can only cost a cube,
-// never ship a wrong answer. Node-counted, so deterministic.
-const AXIS_BUDGETS = [85000000, 10000000, 10000000];
+// Three-axis two-phase search, each axis also tried on the inverse cube.
+// The phase-1 subgroup is tied to the U/D axis, so the same cube searched
+// with F/B or R/L as the phase-1 axis explores a genuinely different prefix
+// tree and finds shorter solutions on some cubes: at equal 45M-node total
+// budget, single-axis scores 680471 on the practice set while 3-axis (15M
+// each) scores 715984 (i003 19->16, i005 19->17). Solving the inverse cube
+// is a second, independent diversification: a solution for the inverse,
+// reversed and inverted move by move, solves the original, and the inverse
+// search finds i002 19->17, i006 20->19, i007 20->19, i010 19->17.
+// Budgets are split unevenly because the identity axis needs a deep budget
+// to reach i004's 15-move solution (d1=14, d2=1): it appears at 80M nodes
+// (70M still gives 20) but not at 60M. Split 80M / 5M / 5M / 5M / 5M / 5M
+// (105M total, same as round 6) scores 781084 in ~33s wall: moves
+// [16,17,16,15,17,19,19,19,19,17]. The other 21 orientations were tried at
+// 5M each, forward and inverse, on the practice set and found nothing
+// better than the six searches below, so they are not run. Every axis
+// solution is replayed on the original cube before it is kept, so a wrong
+// move mapping can only cost a cube, never ship a wrong answer.
+// Node-counted, so deterministic.
+const SEARCHES = [
+  { axis: 0, inv: false, budget: 80000000 },
+  { axis: 1, inv: false, budget: 5000000 },
+  { axis: 2, inv: false, budget: 5000000 },
+  { axis: 1, inv: true, budget: 5000000 },
+  { axis: 2, inv: true, budget: 5000000 },
+  { axis: 0, inv: true, budget: 5000000 },
+];
 
 const INPUT_DIR = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
@@ -737,16 +768,18 @@ for (const id of readdirSync(INPUT_DIR).sort()) {
   const cube = fromFacelets(text);
   if (cube === null) throw new Error(`${id}/cube.txt names no cube`);
   let moves = null;
-  for (let a = 0; a < AXES.length; a++) {
-    const ax = AXES[a];
-    const c2 = a === 0 ? cube : fromFacelets(rotateString(text, ax));
-    if (c2 === null) throw new Error(`${id}: rotated cube invalid (axis ${a})`);
-    const r = solve(c2, 20, AXIS_BUDGETS[a]);
+  for (const s of SEARCHES) {
+    const ax = AXES[s.axis];
+    const c2 = s.axis === 0 ? cube : fromFacelets(rotateString(text, ax));
+    if (c2 === null) throw new Error(`${id}: rotated cube invalid (axis ${s.axis})`);
+    const target = s.inv ? inverseCube(c2) : c2;
+    const r = solve(target, 20, s.budget);
     if (r.moves !== null) {
-      const m = a === 0 ? r.moves : r.moves.map((mm) => ax.invFace[(mm / 3) | 0] * 3 + (mm % 3));
+      let m = s.inv ? inverseMoves(r.moves) : r.moves;
+      if (s.axis !== 0) m = m.map((mm) => ax.invFace[(mm / 3) | 0] * 3 + (mm % 3));
       const check = fromFacelets(text);
       applyMoves(check, m);
-      if (!isSolved(check)) throw new Error(`${id}: axis ${a} solution does not verify`);
+      if (!isSolved(check)) throw new Error(`${id}: axis ${s.axis}${s.inv ? ' inverse' : ''} solution does not verify`);
       if (moves === null || m.length < moves.length) moves = m;
     }
   }
